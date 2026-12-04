@@ -49,7 +49,7 @@ def _remove_newlines(df: pd.DataFrame,
         return x
     df[column] = df[column].map(remove_newlines_subfunction)
 
-def _clean_date(date_input: str) -> str:
+def _clean_date(date_input: str) -> float:
     if pd.isna(date_input):
         return pd.NA
     split_date = date_input.split("/")
@@ -62,10 +62,10 @@ def _clean_date(date_input: str) -> str:
             year += 1900
         else:
             year += 2000
-        return pd.to_datetime(f"{year}-{month:02d}-{day:02d}")
+        return year + month / 12
     elif len(split_date) == 1:
         # If date input is just a year, return 1/1/XXXX
-        return pd.to_datetime(f"{split_date[0]}-01-01")
+        return split_date[0]
     else:
         raise ValueError(f"{date_input} is an invalid date format")
 
@@ -81,6 +81,18 @@ def _flag_incomplete_entries(df: pd.DataFrame,
     df["has data"] = True
     for column in columns_to_consider:
         df["has data"] = df["has data"] & df[column].notna()
+
+def _convert_to_numeric(df: pd.DataFrame,
+                        column: str,
+                        max_value: int,
+                        ) -> pd.Series:
+    values = df[column].value_counts()
+    print(values)
+    mapping = dict()
+    for i in range(len(values)):
+        mapping[values.index[i]] = min(i, max_value)
+    print(mapping)
+    return df[column].map(lambda x: mapping[x])
 
 def get_clean_data():
     data = _load_raw_data(DATABASE_PATH)
@@ -101,9 +113,21 @@ def get_clean_data():
 
     # Get a boolean value of whether a coaster is launched or not
     def coaster_is_launched(l: str):
-        return isinstance(l, str) and "launch" in l.lower()
+        if isinstance(l, str) and "launch" in l.lower():
+            return 1
+        return 0
 
     data["is_launched"] = data["launch"].map(coaster_is_launched)
+
+    def map_type(x: str):
+        match x:
+            case "Wood":
+                return 0
+            case "Hybrid":
+                return 0.5
+            case _:
+                return 1
+    data["type_n"] = data["type"].map(map_type)
 
     # List of features that should be relevant for models
     column_list = [
@@ -123,4 +147,7 @@ def get_clean_data():
     ]
 
     _flag_incomplete_entries(data, column_list)
-    return data[data["has data"]]
+    data = data[data["has data"]]
+    data["manufacturer_n"] = _convert_to_numeric(data, "manufacturer", max_value=42)
+    data["train_n"] = _convert_to_numeric(data, "train", max_value = 20)
+    return data
