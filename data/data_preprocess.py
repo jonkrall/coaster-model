@@ -87,11 +87,9 @@ def _convert_to_numeric(df: pd.DataFrame,
                         max_value: int,
                         ) -> pd.Series:
     values = df[column].value_counts()
-    print(values)
     mapping = dict()
     for i in range(len(values)):
         mapping[values.index[i]] = min(i, max_value)
-    print(mapping)
     return df[column].map(lambda x: mapping[x])
 
 def get_clean_data():
@@ -151,3 +149,5 @@ def get_clean_data():
     data["manufacturer_n"] = _convert_to_numeric(data, "manufacturer", max_value=42)
     data["train_n"] = _convert_to_numeric(data, "train", max_value = 20)
     return data
+
+get_clean_data()
